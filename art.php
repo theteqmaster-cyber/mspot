@@ -1,4 +1,6 @@
 <?php
+require_once('/var/www/html/ci_guard.php');
+
 /**
  * art.php - Extracts embedded ID3v2 APIC cover art with disk-cache.
  *

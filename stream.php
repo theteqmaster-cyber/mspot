@@ -1,4 +1,6 @@
 <?php
+require_once('/var/www/html/ci_guard.php');
+
 // stream.php - Streams requested music file (supports subfolders) with proper headers
 $musicDir = '/home/mphatic/Music'; // absolute path to music folder
 

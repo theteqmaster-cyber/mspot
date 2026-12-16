@@ -1,4 +1,6 @@
 <?php
+require_once('/var/www/html/ci_guard.php');
+
 /**
  * db.php - JSON flat-file storage helper for MSpot.
  * Avoids database driver dependencies (like PDO SQLite) which might not be installed.

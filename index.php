@@ -1,4 +1,6 @@
-<?php // index.php - MSpot Local Music Streamer ?>
+<?php
+require_once('/var/www/html/ci_guard.php');
+ // index.php - MSpot Local Music Streamer ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1049,7 +1051,7 @@
         <span class="logo">🎧 M<span style="color:var(--accent)">Spot</span></span>
         <input class="search-input" type="text" placeholder="Search songs…" x-model="query" @input="filter()" />
         <div class="header-right">
-            
+            <a href="http://mphatic.local" style="color: var(--accent); text-decoration: none; font-weight: 600; margin-right: 15px;">mphatic.local</a>
             <span x-text="tracks.length + ' tracks'"></span>
         </div>
     </header>
@@ -1303,6 +1305,37 @@ function mspot() {
                 this.isPlaying = true;
                 
             });
+
+            // Landing Page Bridge Sync
+            setInterval(() => {
+                let state = {
+                    title: this.current ? this.current.name : 'No active song',
+                    isPlaying: this.isPlaying
+                };
+                fetch('http://mphatic.local/mspot_bridge.php?action=update', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(state)
+                }).catch(() => {});
+
+                fetch('http://mphatic.local/mspot_bridge.php?action=poll_command')
+                .then(r => r.json())
+                .then(data => {
+                    if (data && data.command) {
+                        if (data.command === 'play') {
+                            if (this.current && !this.isPlaying) this.togglePlay();
+                        } else if (data.command === 'pause') {
+                            if (this.current && this.isPlaying) this.togglePlay();
+                        } else if (data.command === 'togglePlay') {
+                            this.togglePlay();
+                        } else if (data.command === 'next') {
+                            this.next();
+                        } else if (data.command === 'prev') {
+                            this.prev();
+                        }
+                    }
+                }).catch(() => {});
+            }, 1000);
         },
 
         _observeAll() {

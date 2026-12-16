@@ -1,4 +1,6 @@
 <?php
+require_once('/var/www/html/ci_guard.php');
+
 // api.php - Returns JSON list of all music files under /home/mphatic/Music (recursive).
 $musicDir = '/home/mphatic/Music'; // absolute path to music folder
 if (!is_dir($musicDir)) {
