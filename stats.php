@@ -1,70 +1,58 @@
 <?php
 require_once('/var/www/html/ci_guard.php');
-
-/**
- * stats.php - Play-count API for MSpot.
- *
- * GET  stats.php          → returns all play counts as JSON
- * POST stats.php          → increments count for a track, returns new count
- *       body: { "url": "stream.php?file=...", "name": "Track Name" }
- */
-
 require_once __DIR__ . '/db.php';
 
 header('Content-Type: application/json');
+$pdo    = getMSpotDB();
 $method = $_SERVER['REQUEST_METHOD'];
 
 if ($method === 'GET') {
-    // ── Return all play counts (url → count) ──────────────────────────────────
-    $data = getStats();
-    $counts = $data['counts'] ?? [];
-    
-    // Sort counts descending
-    arsort($counts);
-    
-    // Cast counts to integer
+    $stmt = $pdo->query("SELECT id, play_count FROM music_tracks WHERE play_count > 0 ORDER BY play_count DESC");
     $map = [];
-    foreach ($counts as $url => $count) {
-        $map[$url] = (int)$count;
+    while ($row = $stmt->fetch()) {
+        $url = 'stream.php?id=' . rawurlencode($row['id']);
+        $map[$url] = (int)$row['play_count'];
+        $map[$row['id']] = (int)$row['play_count'];
     }
-    
     echo json_encode(['counts' => $map]);
     exit;
 }
 
 if ($method === 'POST') {
-    // ── Increment count for a track ───────────────────────────────────────────
-    $body = json_decode(file_get_contents('php://input'), true);
-    $url  = $body['url']  ?? null;
-    $name = $body['name'] ?? '';
+    $body = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+    $id   = trim((string)($body['id'] ?? ''));
+    $url  = trim((string)($body['url'] ?? ''));
 
-    if (!$url) {
+    if ($id === '' && $url !== '') {
+        if (preg_match('/[?&]id=([^&]+)/', $url, $m)) {
+            $id = rawurldecode($m[1]);
+        }
+    }
+
+    if ($id === '') {
         http_response_code(400);
-        echo json_encode(['error' => 'Missing url']);
+        echo json_encode(['error' => 'Missing track id or url']);
         exit;
     }
 
-    $data = getStats();
-    if (!isset($data['counts'])) {
-        $data['counts'] = [];
+    $now = date('c');
+    $pdo->prepare("
+        UPDATE music_tracks
+        SET play_count = COALESCE(play_count, 0) + 1,
+            last_played_at = ?,
+            updated_at = ?
+        WHERE id = ?
+    ")->execute([$now, $now, $id]);
+
+    $stmt = $pdo->prepare("SELECT id, filepath, title, artist, duration, play_count FROM music_tracks WHERE id = ?");
+    $stmt->execute([$id]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    $newCount = $row ? (int)$row['play_count'] : 0;
+    if (is_array($row)) {
+        recordPlayEvent($pdo, $row, 'web', 'mspot_web', 'MSpot Web', $now);
     }
-    if (!isset($data['tracks'])) {
-        $data['tracks'] = [];
-    }
 
-    // Increment count
-    $newCount = ($data['counts'][$url] ?? 0) + 1;
-    $data['counts'][$url] = $newCount;
-
-    // Track metadata
-    $data['tracks'][$url] = [
-        'name' => $name,
-        'last_played' => time()
-    ];
-
-    saveStats($data);
-
-    echo json_encode(['url' => $url, 'count' => $newCount]);
+    echo json_encode(['id' => $id, 'url' => $url ?: ('stream.php?id=' . $id), 'count' => $newCount]);
     exit;
 }
 
