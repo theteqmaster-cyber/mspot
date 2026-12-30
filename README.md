@@ -24,3 +24,7 @@ MSpot exists to turn a local audio archive into a living, intelligent music serv
 ---
 
 *MSpot — Own Your Sound, Rediscover Your Vault.*
+
+---
+
+*Built by **Mphathisi Ndlovu** (`Teqmaster` / `Mphatic`) under **M.P.A.S** · [mphathisi.com](https://mphathisi.com) · [iDevMight29K](https://idevmight29k.vercel.app) · [@theteqmaster-cyber](https://github.com/theteqmaster-cyber)*
